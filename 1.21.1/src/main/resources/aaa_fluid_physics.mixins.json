@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "aaa.refabriced.fluid.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["ExplosionMixin"],
+  "injectors": { "defaultRequire": 1 }
+}
