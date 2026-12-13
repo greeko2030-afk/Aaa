@@ -3,33 +3,37 @@ name: build
 on:
   push:
   pull_request:
-  workflow_dispatch:   # GitHub-er "Run workflow" button diye haat diyeo chalano jay
+  workflow_dispatch:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { mc: "1.20.1", java: 17, gradle: "8.6" }
+          - { mc: "1.21.1", java: 21, gradle: "8.10.2" }
     runs-on: ubuntu-22.04
+    name: Fabric ${{ matrix.mc }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: ${{ matrix.java }}
 
-      - name: Gradle 8.6 (gradlew lagbe na)
-        uses: gradle/actions/setup-gradle@v3
+      - uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: 8.6
+          gradle-version: ${{ matrix.gradle }}
 
       - name: Build
         run: gradle build --no-daemon
+        working-directory: ${{ matrix.mc }}
 
-      - name: Upload jar
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: mod-jar
+          name: mod-${{ matrix.mc }}
           path: |
-            build/libs/*.jar
-            !build/libs/*-sources.jar
+            ${{ matrix.mc }}/build/libs/*.jar
+            !${{ matrix.mc }}/build/libs/*-sources.jar
