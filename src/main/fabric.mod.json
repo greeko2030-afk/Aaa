@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "AAA Fluid Physics",
   "description": "Realistic momentum, gravity and destruction: water currents push entities, unsupported terrain collapses, explosions throw debris.",
-  "authors": ["Supersonic Client"],
+  "authors": ["AAA Refabriced"],
   "license": "MIT",
   "environment": "*",
   "entrypoints": { "main": ["aaa.refabriced.fluid.FluidPhysicsMod"] },
