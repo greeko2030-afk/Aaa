@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "aaa_fluid_physics",
+  "version": "${version}",
+  "name": "AAA Fluid Physics",
+  "description": "Realistic momentum, gravity and destruction: water currents push entities, unsupported terrain collapses, explosions throw debris.",
+  "authors": ["Supersonic-Client"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": { "main": ["aaa.refabriced.fluid.FluidPhysicsMod"] },
+  "mixins": ["aaa_fluid_physics.mixins.json"],
+  "depends": { "fabricloader": ">=0.15.0", "minecraft": "1.20.1", "java": ">=17", "fabric-api": "*" }
+}
