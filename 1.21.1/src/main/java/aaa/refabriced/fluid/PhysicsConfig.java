@@ -19,7 +19,31 @@ public class PhysicsConfig {
     public boolean currentsEnabled = true;
     /** Extra push from flowing water on top of vanilla (vanilla = 1.0 worth of push, this is added). */
     public double currentPush = 1.6;
-    public int currentRadius = 32;
+    public int currentRadius = 24;
+    /** 0..1: how fast an entity's speed blends towards the current each tick (smaller = smoother). */
+    public double currentSmoothing = 0.12;
+
+    // --- ocean waves (boats) ---
+    public boolean wavesEnabled = true;
+    /** Must equal OCEAN_WAVE_AMPLITUDE in the shader so boats follow the visible waves. */
+    public double waveAmplitude = 0.8;
+    /** Y of the still-water surface (sea level 63 -> 62.889), same as OCEAN_WAVE_SURFACE_Y in the shader. */
+    public double waveSurfaceY = 62.889;
+    /** How strongly the boat follows the wave height (vanilla water drag eats part of it). */
+    public double waveBoatGain = 2.0;
+    /** Boats slide down wave slopes. */
+    public double waveDrift = 0.015;
+    /** Only bob where the water is at least 3 blocks deep. */
+    public boolean waveOnlyDeepWater = true;
+    /** Boats tilt with the wave slope (client). Negative value flips the direction. */
+    public boolean tiltEnabled = true;
+    public double waveTiltScale = 1.0;
+    /** White splash particles on wave crests (client). */
+    public boolean foamEnabled = true;
+    public int foamPerTick = 2;
+    public int foamRadius = 20;
+    /** Copy the bundled shader pack into shaderpacks/ and select it in Iris once. */
+    public boolean installShader = true;
 
     // --- gravity (collapse) ---
     public boolean collapseEnabled = true;
