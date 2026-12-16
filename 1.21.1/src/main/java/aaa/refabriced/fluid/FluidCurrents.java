@@ -15,13 +15,13 @@ import net.minecraft.util.math.Vec3d;
 import java.util.HashSet;
 import java.util.Set;
 
-/** Momentum: flowing water pushes living entities, items and falling blocks much more convincingly. */
+/** Momentum: flowing water (fast) and lava (slow, thick) carry entities; speed is blended smoothly every tick. */
 public final class FluidCurrents {
     private FluidCurrents() {}
 
     public static void tick(ServerWorld w) {
         PhysicsConfig cfg = PhysicsConfig.INSTANCE;
-        if (!cfg.currentsEnabled || w.getTime() % 2 != 0) return;
+        if (!cfg.currentsEnabled) return;
         Set<Integer> done = new HashSet<>();
         for (ServerPlayerEntity player : w.getPlayers()) {
             var box = player.getBoundingBox().expand(cfg.currentRadius);
@@ -29,18 +29,26 @@ public final class FluidCurrents {
                 if (!done.add(e.getId())) continue;
                 BlockPos pos = e.getBlockPos();
                 FluidState fs = w.getFluidState(pos);
-                if (!fs.isIn(FluidTags.WATER) || fs.isStill()) continue;
+                boolean water = fs.isIn(FluidTags.WATER);
+                boolean lava = fs.isIn(FluidTags.LAVA);
+                if ((!water && !lava) || fs.isStill()) continue;
                 Vec3d flow = fs.getVelocity(w, pos);
-                if (flow.lengthSquared() < 1.0e-6) continue;
-                double scale = cfg.currentPush * 0.014 * 2; // runs every 2nd tick
-                e.addVelocity(flow.x * scale, flow.y * scale, flow.z * scale);
+                double horiz = Math.sqrt(flow.x * flow.x + flow.z * flow.z);
+                if (horiz < 1.0e-4) continue;
+
+                double speed = 0.045 * cfg.currentPush * (lava ? cfg.currentLavaPush : 1.0);
+                double tx = flow.x / horiz * speed, tz = flow.z / horiz * speed;
+                double s = Math.max(0.0, Math.min(1.0, cfg.currentSmoothing)) * (lava ? 0.5 : 1.0);
+
+                Vec3d v = e.getVelocity();
+                e.setVelocity(v.x + (tx - v.x) * s, v.y, v.z + (tz - v.z) * s);
                 e.velocityModified = true;
             }
         }
     }
 
     private static boolean eligible(Entity e) {
-        if (e.isSpectator() || !e.isTouchingWater()) return false;
+        if (e.isSpectator() || !(e.isTouchingWater() || e.isInLava())) return false;
         if (e instanceof PlayerEntity p && p.getAbilities().flying) return false;
         return e instanceof LivingEntity || e instanceof ItemEntity || e instanceof FallingBlockEntity;
     }
