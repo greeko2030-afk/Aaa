@@ -37,6 +37,10 @@ public final class FluidSim {
         if (now != budgetTime) { budgetTime = now; used = 0; }
         if (++used > cfg.simBudgetPerTick) { w.scheduleFluidTick(pos, f, rate); return; }
 
+        // only simulate near players: unattended natural water stays exactly as generated
+        double range = cfg.simRadiusChunks * 16.0;
+        if (w.getClosestPlayer(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, range, false) == null) return;
+
         int a = amount(w, pos, f);
         if (a <= 0) return;
         boolean reservoir = cfg.infiniteSources && isReservoir(w, pos, f);
