@@ -7,6 +7,7 @@ import net.minecraft.block.FluidBlock;
 import net.minecraft.fluid.FlowableFluid;
 import net.minecraft.fluid.FluidState;
 import net.minecraft.fluid.Fluids;
+import net.minecraft.particle.ParticleTypes;
 import net.minecraft.server.world.ServerWorld;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -25,6 +26,8 @@ public final class FluidSim {
     private static final Direction[] H = {Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST};
     private static long budgetTime = Long.MIN_VALUE;
     private static int used;
+    private static long sprayTime = Long.MIN_VALUE;
+    private static int sprayCount;
 
     private FluidSim() {}
 
@@ -159,7 +162,20 @@ public final class FluidSim {
         return c.getY() + ca / 8.0;
     }
 
+    /** Splash where water surges in: more units arriving = more spray (capped per tick to spare the network). */
+    private static void spray(ServerWorld w, BlockPos p, int delta, int level) {
+        long now = w.getTime();
+        if (now != sprayTime) { sprayTime = now; sprayCount = 0; }
+        if (++sprayCount > 24) return;
+        int n = Math.min(14, delta * 3);
+        w.spawnParticles(ParticleTypes.SPLASH, p.getX() + 0.5, p.getY() + Math.max(0.15, level / 8.0), p.getZ() + 0.5, n, 0.3, 0.05, 0.3, 0.2);
+    }
+
     private static void put(ServerWorld w, BlockPos p, FlowableFluid f, int amount) {
+        if (PhysicsConfig.INSTANCE.sprayEnabled && f == Fluids.FLOWING_WATER) {
+            int old = amount(w, p, f);
+            if (old >= 0 && amount - old >= 3) spray(w, p, amount - old, amount);
+        }
         BlockState ns;
         if (amount <= 0) {
             ns = Blocks.AIR.getDefaultState();
