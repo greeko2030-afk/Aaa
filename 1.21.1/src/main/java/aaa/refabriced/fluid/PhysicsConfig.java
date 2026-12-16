@@ -27,8 +27,13 @@ public class PhysicsConfig {
 
     // --- mass-conserving fluid simulation (replaces vanilla water/lava spreading) ---
     public boolean fluidSimEnabled = true;
-    /** Pools of 2+ adjacent source blocks (oceans, lakes, 2x2 pools) stay infinite like vanilla. A lone bucket of water is finite. */
-    public boolean infiniteSources = true;
+    /**
+     * false (default, realistic): ALL water and lava is finite, mass is conserved - nothing can flood the world.
+     * true: pools of 2+ adjacent source blocks are infinite like vanilla (can flood valleys/caves!).
+     */
+    public boolean infiniteSources = false;
+    /** The simulation only runs for fluid within this many chunks of a player. */
+    public int simRadiusChunks = 8;
     /** Water thinner than this stops spreading sideways (surface tension). Higher = smaller puddles. */
     public int waterMinSpread = 3;
     /** Lava is thicker, so it stops earlier. */
