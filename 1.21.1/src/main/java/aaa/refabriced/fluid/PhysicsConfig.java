@@ -20,8 +20,41 @@ public class PhysicsConfig {
     /** Extra push from flowing water on top of vanilla (vanilla = 1.0 worth of push, this is added). */
     public double currentPush = 1.6;
     public int currentRadius = 24;
+    /** Lava current strength relative to water (lava is thick and slow). */
+    public double currentLavaPush = 0.25;
     /** 0..1: how fast an entity's speed blends towards the current each tick (smaller = smoother). */
     public double currentSmoothing = 0.12;
+
+    // --- mass-conserving fluid simulation (replaces vanilla water/lava spreading) ---
+    public boolean fluidSimEnabled = true;
+    /** Pools of 2+ adjacent source blocks (oceans, lakes, 2x2 pools) stay infinite like vanilla. A lone bucket of water is finite. */
+    public boolean infiniteSources = true;
+    /** Water thinner than this stops spreading sideways (surface tension). Higher = smaller puddles. */
+    public int waterMinSpread = 3;
+    /** Lava is thicker, so it stops earlier. */
+    public int lavaMinSpread = 4;
+    /** Chance per second that a 1/8 film of water evaporates. */
+    public double evaporationChance = 0.02;
+    /** Chance per second that a 1/8 film of lava cools into basalt. */
+    public double lavaCoolChance = 0.03;
+    /** Safety limit: fluid cells processed per game tick (the rest wait for the next tick). */
+    public int simBudgetPerTick = 3000;
+
+    // --- real-life fluid dynamics (buoyancy, drag, density, splashes, viscous lava) ---
+    public boolean dynamicsEnabled = true;
+    /** Extra quadratic drag in water: fast entities are slowed hard, slow ones barely. */
+    public double waterDrag = 0.35;
+    public double lavaDrag = 0.30;
+    /** Extra constant drag per tick in lava (thick liquid). */
+    public double lavaViscosity = 0.10;
+    /** Heavy items (ores, ingots, stone, tools) sink; wood, wool, leaves float. */
+    public boolean densityEnabled = true;
+    /** Big splash particles when something enters water fast. */
+    public boolean splashEnabled = true;
+    /** Water update interval in ticks (vanilla 5). Lower = livelier water. */
+    public int waterTickRate = 4;
+    /** Lava update interval multiplier (vanilla 1.0). Higher = slower, thicker lava. */
+    public double lavaTickMultiplier = 2.0;
 
     // --- ocean waves (boats) ---
     public boolean wavesEnabled = true;
