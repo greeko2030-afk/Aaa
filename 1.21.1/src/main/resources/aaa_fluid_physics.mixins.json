@@ -3,6 +3,7 @@
   "minVersion": "0.8",
   "package": "aaa.refabriced.fluid.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ExplosionMixin"],
+  "mixins": ["ExplosionMixin", "BoatMixin", "WaterFluidMixin", "LavaFluidMixin", "EntitySplashMixin", "FlowableFluidMixin"],
+  "client": ["BoatRendererMixin"],
   "injectors": { "defaultRequire": 1 }
 }
