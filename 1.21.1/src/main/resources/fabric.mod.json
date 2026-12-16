@@ -1,9 +1,13 @@
 {
-  "required": true,
-  "minVersion": "0.8",
-  "package": "aaa.refabriced.fluid.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "mixins": ["ExplosionMixin", "BoatMixin", "WaterFluidMixin", "LavaFluidMixin", "EntitySplashMixin", "FlowableFluidMixin"],
-  "client": ["BoatRendererMixin"],
-  "injectors": { "defaultRequire": 1 }
+  "schemaVersion": 1,
+  "id": "aaa_fluid_physics",
+  "version": "${version}",
+  "name": "AAA Fluid Physics",
+  "description": "Realistic momentum, gravity and destruction: water currents push entities, unsupported terrain collapses, explosions throw debris.",
+  "authors": ["AAA Refabriced"],
+  "license": "MIT",
+  "environment": "*",
+  "entrypoints": { "main": ["aaa.refabriced.fluid.FluidPhysicsMod"], "client": ["aaa.refabriced.fluid.client.FluidPhysicsClient"] },
+  "mixins": ["aaa_fluid_physics.mixins.json"],
+  "depends": { "fabricloader": ">=0.16.0", "minecraft": "1.21.1", "java": ">=21", "fabric-api": "*" }
 }
