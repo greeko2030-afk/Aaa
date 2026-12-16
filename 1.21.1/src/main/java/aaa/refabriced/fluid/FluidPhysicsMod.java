@@ -14,6 +14,7 @@ public class FluidPhysicsMod implements ModInitializer {
         PhysicsConfig.load();
         ServerLifecycleEvents.SERVER_STARTED.register(s -> StructuralCollapse.reload());
         ServerTickEvents.END_WORLD_TICK.register(FluidCurrents::tick);
+        ServerTickEvents.END_WORLD_TICK.register(FluidDynamics::tick);
         PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, be) -> {
             if (world instanceof ServerWorld sw) StructuralCollapse.onBlockBroken(sw, pos.toImmutable());
         });
