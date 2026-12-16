@@ -42,6 +42,8 @@ public class PhysicsConfig {
     public double evaporationChance = 0.02;
     /** Chance per second that a 1/8 film of lava cools into basalt. */
     public double lavaCoolChance = 0.03;
+    /** Spray and splash particles where water surges into a block (the lively edge of a flowing sheet). */
+    public boolean sprayEnabled = true;
     /** Safety limit: fluid cells processed per game tick (the rest wait for the next tick). */
     public int simBudgetPerTick = 3000;
 
