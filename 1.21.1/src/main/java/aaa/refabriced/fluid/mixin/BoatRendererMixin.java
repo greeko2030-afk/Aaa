@@ -21,13 +21,15 @@ public abstract class BoatRendererMixin {
     private void aaa$tilt(BoatEntity boat, float yaw, float tickDelta, MatrixStack matrices,
                           VertexConsumerProvider vertexConsumers, int light, CallbackInfo ci) {
         PhysicsConfig cfg = PhysicsConfig.INSTANCE;
-        if (!cfg.tiltEnabled || !OceanWaves.applies(boat)) return;
+        if (!cfg.tiltEnabled || !boat.isTouchingWater()) return;
 
         double t = OceanWaves.time(boat.getWorld(), tickDelta);
         double x = MathHelper.lerp(tickDelta, boat.prevX, boat.getX());
         double z = MathHelper.lerp(tickDelta, boat.prevZ, boat.getZ());
-        double gx = (OceanWaves.height(x + 1, z, t) - OceanWaves.height(x - 1, z, t)) / 2.0;
-        double gz = (OceanWaves.height(x, z + 1, t) - OceanWaves.height(x, z - 1, t)) / 2.0;
+        double f = OceanWaves.factor(boat.getWorld(), x, z);
+        if (f <= 0.0) return;
+        double gx = (OceanWaves.height(x + 1, z, t, f) - OceanWaves.height(x - 1, z, t, f)) / 2.0;
+        double gz = (OceanWaves.height(x, z + 1, t, f) - OceanWaves.height(x, z - 1, t, f)) / 2.0;
 
         double r = Math.toRadians(yaw);
         double sin = Math.sin(r), cos = Math.cos(r);
