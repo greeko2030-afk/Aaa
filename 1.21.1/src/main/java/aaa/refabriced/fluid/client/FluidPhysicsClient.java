@@ -1,16 +1,10 @@
 package aaa.refabriced.fluid.client;
 
-import aaa.refabriced.fluid.OceanWaves;
 import aaa.refabriced.fluid.PhysicsConfig;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.world.ClientWorld;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.tag.FluidTags;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -28,27 +22,11 @@ public class FluidPhysicsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         installShader();
-        ClientTickEvents.END_CLIENT_TICK.register(FluidPhysicsClient::foam);
-    }
-
-    // ---------- foam on wave crests ----------
-    private static void foam(MinecraftClient mc) {
-        PhysicsConfig cfg = PhysicsConfig.INSTANCE;
-        ClientWorld w = mc.world;
-        if (!cfg.foamEnabled || w == null || mc.player == null || mc.isPaused()) return;
-        if (Math.abs(mc.player.getY() - cfg.waveSurfaceY) > 12.0) return;
-
-        double t = OceanWaves.time(w, 0f);
-        int baseY = MathHelper.floor(cfg.waveSurfaceY);
-        for (int i = 0; i < cfg.foamPerTick; i++) {
-            double x = mc.player.getX() + (w.random.nextDouble() * 2.0 - 1.0) * cfg.foamRadius;
-            double z = mc.player.getZ() + (w.random.nextDouble() * 2.0 - 1.0) * cfg.foamRadius;
-            BlockPos pos = new BlockPos(MathHelper.floor(x), baseY, MathHelper.floor(z));
-            if (!w.getFluidState(pos).isIn(FluidTags.WATER) || !w.getFluidState(pos.up()).isEmpty()) continue;
-            double h = OceanWaves.height(x, z, t);
-            if (h < cfg.waveAmplitude * 0.5) continue; // crests only
-            w.addParticle(ParticleTypes.SPLASH, x, cfg.waveSurfaceY + 0.1 + h * 0.4, z, 0.0, 0.02, 0.0);
-        }
+        WorldRenderEvents.AFTER_TRANSLUCENT.register(OceanRenderer::render);
+        ClientTickEvents.END_WORLD_TICK.register(w -> {
+            Ripples.tick(w);
+            OceanRenderer.foam(w);
+        });
     }
 
     // ---------- bundled shader: copy to shaderpacks/ and select it in Iris (once per shader version) ----------
