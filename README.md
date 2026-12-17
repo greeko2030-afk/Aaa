@@ -1,20 +1,18 @@
-# AAA Fluid Physics (Fabric 1.20.1, server + client)
+# AAA Fluid Physics (Fabric 1.21.1, server + client)
 
-- **Momentum** - flowing water pushes players, mobs, items and falling blocks harder (`currentPush`).
-- **Gravity** - mine a block and any small chunk of stone/dirt/sand/... that lost all support falls (`maxComponent`, `maxFallingPerEvent`).
-- **Destruction** - blocks destroyed by explosions are thrown out as falling debris that hurts on impact (`maxDebrisPerExplosion`, `debrisSpeed`).
+- **Smooth flow** - mass-conserving water: lowest neighbour first, small steps every 2 ticks, more spray. Full cells are calm sources (boats float on them).
+- **Ocean waves** - big swell (`waveAmplitude`), drawn by the mod itself so it shows with **any shader pack or none**. Speed drifts now and then (`waveSpeedVariation`). Waves fade out near shores.
+- **12x12 rule** - a water body only gets waves when it covers more than `waveMinAreaBlocks` (144 = 12x12) surface blocks. Big water bodies never drain.
+- **Ripples** - expanding rings when a boat, player, mob or item moves in or falls into water (`ripplesEnabled`).
+- **Boats** - ride the waves, tilt with them, no more sinking (`boatBuoyancy`).
+- **Currents** - only near a shore (`currentShoreOnly`, `currentShoreRange`).
+- Momentum, gravity collapse and explosion debris as before.
+
+Config: `config/aaa_fluid_physics.json` (an old config is renamed to `.old` once and replaced by the new defaults).
 
 ## Build
-JDK 17 + internet:
-
-    gradle wrapper --gradle-version 8.6     (once, if there is no gradlew)
-    ./gradlew build                          -> build/libs/aaa_fluid_physics-1.0.0.jar
-
-Install the jar (server and client) with Fabric API 0.92.2+1.20.1.
-
-## Config: `config/aaa_fluid_physics.json`
-Every feature can be switched off; `collapsibleTags` / `collapsibleBlocks` control which blocks can fall. Add Conquest Reforged blocks there.
+JDK 21 + internet: `cd 1.21.1 && gradle wrapper --gradle-version 8.10.2 && ./gradlew build`
+Jar: `build/libs/aaa_fluid_physics-1.0.0.jar` (Fabric API 0.105.0+1.21.1).
 
 ## Status
-Source only. NOT compiled or tested in-game (no Minecraft toolchain in the authoring environment).
-The `ExplosionMixin` shadows `world,x,y,z` of `net.minecraft.world.explosion.Explosion` (yarn 1.20.1+build.10).
+Source only. NOT compiled or tested in-game (no Minecraft toolchain in the authoring environment): expect to fix a few Yarn name mismatches on first build.
