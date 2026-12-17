@@ -46,7 +46,8 @@ public final class FluidSim {
 
         int a = amount(w, pos, f);
         if (a <= 0) return;
-        boolean reservoir = cfg.infiniteSources && isReservoir(w, pos, f);
+        boolean reservoir = (cfg.infiniteSources && isReservoir(w, pos, f))
+                || (!lava && cfg.largeBodiesInfinite && isOceanCell(w, pos, a));
         if (reservoir) a = 8;
         int start = a;
         Random rnd = w.random;
@@ -62,7 +63,7 @@ public final class FluidSim {
             active = true;
         }
 
-        // 2) spreading (thin films stay put)
+        // 2) spreading: lowest neighbour first (water runs downhill), small steps every tick = smooth flow
         int minSpread = lava ? cfg.lavaMinSpread : cfg.waterMinSpread;
         if (a >= minSpread) {
             Direction[] order = H.clone();
@@ -70,14 +71,23 @@ public final class FluidSim {
                 int j = rnd.nextInt(i + 1);
                 Direction tmp = order[i]; order[i] = order[j]; order[j] = tmp;
             }
-            for (Direction d : order) {
+            int[] lv = new int[4];
+            for (int i = 0; i < 4; i++) lv[i] = amount(w, pos.offset(order[i]), f);
+            for (int i = 1; i < 4; i++) { // stable insertion sort: emptiest first, blocked (-1) last
+                int kv = lv[i]; Direction kd = order[i];
+                int ks = kv < 0 ? 99 : kv;
+                int j = i - 1;
+                while (j >= 0 && (lv[j] < 0 ? 99 : lv[j]) > ks) { lv[j + 1] = lv[j]; order[j + 1] = order[j]; j--; }
+                lv[j + 1] = kv; order[j + 1] = kd;
+            }
+            for (int i = 0; i < 4; i++) {
                 if (!reservoir && a < minSpread) break;
-                BlockPos n = pos.offset(d);
-                int na = amount(w, n, f);
+                int na = lv[i];
                 if (na < 0) continue;
+                BlockPos n = pos.offset(order[i]);
                 int diff = (reservoir ? 8 : a) - na;
                 if (diff < 2) continue;
-                int t = diff / 2;
+                int t = reservoir ? diff / 2 : Math.max(1, (diff + 1) / 3);
                 if (lava) {
                     if (rnd.nextFloat() < 0.5f) continue; // viscous: hesitates
                     t = 1;
@@ -138,6 +148,14 @@ public final class FluidSim {
         return -1;
     }
 
+    /** A full cell that belongs to a big (>12x12) water body: the ocean never drains. */
+    private static boolean isOceanCell(ServerWorld w, BlockPos p, int a) {
+        if (a != 8) return false;
+        int top = WaterBodies.surfaceY(w, p.getX(), p.getZ());
+        if (top <= WaterBodies.UNLOADED || p.getY() > top) return false;
+        return WaterBodies.isLarge(w, p.getX(), p.getZ());
+    }
+
     private static boolean isReservoir(ServerWorld w, BlockPos p, FlowableFluid f) {
         FluidState fs = w.getFluidState(p);
         if (!fs.isStill() || !fs.getFluid().matchesType(f)) return false;
@@ -167,21 +185,28 @@ public final class FluidSim {
         long now = w.getTime();
         if (now != sprayTime) { sprayTime = now; sprayCount = 0; }
         if (++sprayCount > 24) return;
-        int n = Math.min(14, delta * 3);
+        int n = Math.min(18, delta * 4);
         w.spawnParticles(ParticleTypes.SPLASH, p.getX() + 0.5, p.getY() + Math.max(0.15, level / 8.0), p.getZ() + 0.5, n, 0.3, 0.05, 0.3, 0.2);
     }
 
     private static void put(ServerWorld w, BlockPos p, FlowableFluid f, int amount) {
         if (PhysicsConfig.INSTANCE.sprayEnabled && f == Fluids.FLOWING_WATER) {
             int old = amount(w, p, f);
-            if (old >= 0 && amount - old >= 3) spray(w, p, amount - old, amount);
+            if (old >= 0 && amount - old >= 2) spray(w, p, amount - old, amount);
         }
         BlockState ns;
         if (amount <= 0) {
             ns = Blocks.AIR.getDefaultState();
         } else {
             boolean falling = amount(w, p.up(), f) > 0;
-            ns = f.getFlowing(Math.min(8, amount), falling).getBlockState();
+            FluidState st;
+            if (amount >= 8 && !falling) {
+                // a full cell with nothing above is a calm "source": boats float on it (flowing water has no buoyancy)
+                st = (f == Fluids.FLOWING_LAVA ? Fluids.LAVA : Fluids.WATER).getDefaultState();
+            } else {
+                st = f.getFlowing(Math.min(8, amount), falling);
+            }
+            ns = st.getBlockState();
         }
         if (w.getBlockState(p) != ns) w.setBlockState(p, ns, Block.NOTIFY_ALL);
         if (amount > 0) w.scheduleFluidTick(p, f, f.getTickRate(w));

@@ -35,6 +35,8 @@ public final class FluidCurrents {
                 Vec3d flow = fs.getVelocity(w, pos);
                 double horiz = Math.sqrt(flow.x * flow.x + flow.z * flow.z);
                 if (horiz < 1.0e-4) continue;
+                // open water has no current: only near a shore
+                if (cfg.currentShoreOnly && !nearShore(w, pos, Math.max(1, cfg.currentShoreRange))) continue;
 
                 double speed = 0.045 * cfg.currentPush * (lava ? cfg.currentLavaPush : 1.0);
                 double tx = flow.x / horiz * speed, tz = flow.z / horiz * speed;
@@ -45,6 +47,20 @@ public final class FluidCurrents {
                 e.velocityModified = true;
             }
         }
+    }
+
+    private static final int[][] DIRS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}};
+
+    /** Land (or an air gap) within `range` blocks horizontally. */
+    private static boolean nearShore(ServerWorld w, BlockPos pos, int range) {
+        for (int[] d : DIRS) {
+            for (int r = 1; r <= range; r++) {
+                BlockPos p = pos.add(d[0] * r, 0, d[1] * r);
+                if (w.getFluidState(p).isIn(FluidTags.WATER) || w.getFluidState(p.down()).isIn(FluidTags.WATER)) continue;
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean eligible(Entity e) {
