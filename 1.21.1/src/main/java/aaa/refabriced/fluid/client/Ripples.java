@@ -20,9 +20,9 @@ import java.util.HashMap;
  * it (detected on the client, no networking needed). Works on every water surface, big or small.
  */
 public final class Ripples {
-    private static final double LIFE = 3.2;      // seconds
-    private static final double SPEED = 2.2;     // blocks per second the ring front travels
-    private static final int RAD = 10, ANG = 28;
+    private static final double LIFE = 4.0;      // seconds
+    private static final double SPEED = 1.3;     // blocks per second the ring front travels
+    private static final int RAD = 24, ANG = 32;
     private static final double TAU = Math.PI * 2.0;
 
     private static final class Ripple {
@@ -86,52 +86,51 @@ public final class Ripples {
         LIST.add(new Ripple(x, z, y, s, now));
     }
 
-    /** Texture coordinate from a camera-relative position (the texture repeats). */
-    private static float uv(float p, float off) { return p * 0.25f + off; }
-
-    /** Appends the ring meshes. nowTicks = world time + partial tick, t = same in seconds. */
+    /** Appends the ring meshes (colourless: faint dark/light lines, like light bending on a real ripple). */
     public static void draw(BufferBuilder bb, Matrix4f m, ClientWorld w, Vec3d cp, double nowTicks, double t, float light) {
-        int cr = OceanRenderer.clamp255(225f * light), cg = OceanRenderer.clamp255(240f * light), cb = OceanRenderer.clamp255(255f * light);
+        int white = OceanRenderer.clamp255(255f * light);
         for (Ripple r : LIST) {
             double age = (nowTicks - r.born) / 20.0;
             if (age < 0.0 || age > LIFE) continue;
             double ddx = r.x - cp.x, ddz = r.z - cp.z;
-            if (ddx * ddx + ddz * ddz > 80.0 * 80.0) continue;
+            if (ddx * ddx + ddz * ddz > 64.0 * 64.0) continue;
             double front = SPEED * age;
-            double env = r.s * Math.exp(-age / 1.5) / (1.0 + 0.35 * front) * Math.min(1.0, age * 8.0);
-            if (env < 0.02) continue;
-            double rIn = Math.max(0.0, front - 2.0), rOut = front + 0.8;
+            double env = r.s * Math.exp(-age / 1.8) / (1.0 + 0.5 * front) * Math.min(1.0, age * 6.0);
+            if (env < 0.03) continue;
+            double rIn = Math.max(0.0, front - 3.0), rOut = front + 0.5;
             double f = OceanWaves.visualFactor(w, r.x, r.z); // rings ride the drawn swell
-            float uo = (float) ((r.born % 7) * 0.13);
 
             for (int ia = 0; ia <= ANG; ia++) {
                 double ang = TAU * ia / ANG, ca = Math.cos(ang), sa = Math.sin(ang);
                 for (int ir = 0; ir <= RAD; ir++) {
                     double rad = rIn + (rOut - rIn) * ir / RAD;
                     double px = r.x + ca * rad, pz = r.z + sa * rad;
-                    double q0 = (rad - front) / 0.45, q1 = (rad - (front - 0.9)) / 0.45;
-                    double g0 = Math.exp(-q0 * q0), g1 = 0.55 * Math.exp(-q1 * q1);
-                    double disp = env * 0.14 * (g0 * Math.cos((rad - front) * 6.0) + g1 * Math.cos((rad - front + 0.9) * 6.0));
-                    double alpha = Math.min(0.6, env * 1.6 * (g0 + g1));
+                    // wave packet: a few thin rings, strongest just behind the front
+                    double q = (rad - (front - 0.7)) / 1.0;
+                    double packet = Math.exp(-q * q) * (rad > front + 0.35 ? Math.max(0.0, 1.0 - (rad - front - 0.35) / 0.15) : 1.0);
+                    double v = packet * Math.cos(TAU * (rad - front) / 0.55);   // -1 .. 1
                     double wy = f > 0.0 ? OceanWaves.height(px, pz, t, f) : 0.0;
                     int idx = ia * (RAD + 1) + ir;
                     PX[idx] = (float) (px - cp.x);
-                    PY[idx] = (float) (r.y + 0.04 + wy + disp - cp.y);
+                    PY[idx] = (float) (r.y + 0.03 + wy + env * 0.03 * v - cp.y);
                     PZ[idx] = (float) (pz - cp.z);
-                    PA[idx] = (float) alpha;
+                    PA[idx] = (float) (v * env * 0.30);  // signed: >0 light line, <0 dark line
                 }
             }
             for (int ia = 0; ia < ANG; ia++) {
                 for (int ir = 0; ir < RAD; ir++) {
                     int i00 = ia * (RAD + 1) + ir, i01 = i00 + 1, i10 = i00 + (RAD + 1), i11 = i10 + 1;
-                    float mx = Math.max(Math.max(PA[i00], PA[i01]), Math.max(PA[i10], PA[i11]));
-                    if (mx < 0.03f) continue;
-                    OceanRenderer.vtx(bb, m, PX[i00], PY[i00], PZ[i00], uv(PX[i00], uo), uv(PZ[i00], uo), cr, cg, cb, (int) (PA[i00] * 255f));
-                    OceanRenderer.vtx(bb, m, PX[i01], PY[i01], PZ[i01], uv(PX[i01], uo), uv(PZ[i01], uo), cr, cg, cb, (int) (PA[i01] * 255f));
-                    OceanRenderer.vtx(bb, m, PX[i11], PY[i11], PZ[i11], uv(PX[i11], uo), uv(PZ[i11], uo), cr, cg, cb, (int) (PA[i11] * 255f));
-                    OceanRenderer.vtx(bb, m, PX[i10], PY[i10], PZ[i10], uv(PX[i10], uo), uv(PZ[i10], uo), cr, cg, cb, (int) (PA[i10] * 255f));
+                    float mx = Math.max(Math.max(Math.abs(PA[i00]), Math.abs(PA[i01])), Math.max(Math.abs(PA[i10]), Math.abs(PA[i11])));
+                    if (mx < 0.01f) continue;
+                    rv(bb, m, i00, white); rv(bb, m, i01, white); rv(bb, m, i11, white); rv(bb, m, i10, white);
                 }
             }
         }
+    }
+
+    private static void rv(BufferBuilder bb, Matrix4f m, int i, int white) {
+        float a = PA[i];
+        int c = a > 0f ? white : 0;
+        OceanRenderer.vtx(bb, m, PX[i], PY[i], PZ[i], 0f, 0f, c, c, c, Math.min(255, (int) (Math.abs(a) * 255f)));
     }
 }
