@@ -19,7 +19,7 @@ public class PhysicsConfig {
     public static PhysicsConfig INSTANCE = new PhysicsConfig();
 
     /** Old configs without this key are backed up (.old) and replaced by the new defaults. */
-    public int configVersion = 2;
+    public int configVersion = 3;
 
     // --- momentum (fluids) ---
     public boolean currentsEnabled = true;
@@ -58,8 +58,11 @@ public class PhysicsConfig {
 
     // --- ocean waves (drawn by the mod itself, so they show with ANY shader pack) ---
     public boolean wavesEnabled = true;
-    /** Draw the wave surface (client). Turn off if your own shader pack already moves the water. */
-    public boolean waveRender = true;
+    /**
+     * Draw the mod's own wave mesh (client). Off by default: shader packs already draw nice waves and the mesh
+     * clashes with their water. Boats then use smaller waves (boatWaveScale).
+     */
+    public boolean waveRender = false;
     /** Crest height in blocks (vanilla-flat sea level is the base). 1.5 = big ocean swell. */
     public double waveAmplitude = 1.5;
     /**
@@ -77,7 +80,14 @@ public class PhysicsConfig {
     public double waveDrift = 0.015;
     public boolean tiltEnabled = true;
     public double waveTiltScale = 1.0;
-    public boolean foamEnabled = true;
+    /** Boat wave size when waveRender is off (shader waves are not the mod's waves). */
+    public double boatWaveScale = 0.3;
+    /** Crest splash particles (needs waveRender). */
+    public boolean foamEnabled = false;
+    // white water drawn on top of any shader water: rapids, waterfall bases, banks and rocks
+    public boolean foamSurfaceEnabled = true;
+    public int foamSurfaceRadius = 36;
+    public double foamSurfaceStrength = 1.0;
     public int foamPerTick = 2;
     public int foamRadius = 20;
     /** Fixes boats sinking (flowing water has no buoyancy in vanilla). */
@@ -112,7 +122,7 @@ public class PhysicsConfig {
         try {
             if (Files.exists(p)) {
                 JsonObject o = JsonParser.parseString(Files.readString(p)).getAsJsonObject();
-                if (!o.has("configVersion")) {
+                if (!o.has("configVersion") || o.get("configVersion").getAsInt() < 3) {
                     Files.move(p, p.resolveSibling("aaa_fluid_physics.json.old"), StandardCopyOption.REPLACE_EXISTING);
                     Files.writeString(p, GSON.toJson(INSTANCE));
                     return;

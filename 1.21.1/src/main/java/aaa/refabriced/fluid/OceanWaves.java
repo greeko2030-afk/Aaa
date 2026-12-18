@@ -55,4 +55,15 @@ public final class OceanWaves {
         if (!PhysicsConfig.INSTANCE.wavesEnabled) return 0.0;
         return WaterBodies.waveFactor(w, x, z);
     }
+
+    /** Factor used for boats: smaller when the mod's own wave mesh is off (shader waves are not these waves). */
+    public static double physicsFactor(World w, double x, double z) {
+        PhysicsConfig c = PhysicsConfig.INSTANCE;
+        return factor(w, x, z) * (c.waveRender ? 1.0 : Math.max(0.0, c.boatWaveScale));
+    }
+
+    /** Factor for things drawn on the wave mesh (0 when the mesh is off). */
+    public static double visualFactor(World w, double x, double z) {
+        return PhysicsConfig.INSTANCE.waveRender ? factor(w, x, z) : 0.0;
+    }
 }
