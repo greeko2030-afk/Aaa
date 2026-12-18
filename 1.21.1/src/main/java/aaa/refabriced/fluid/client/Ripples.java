@@ -5,7 +5,6 @@ import aaa.refabriced.fluid.PhysicsConfig;
 import aaa.refabriced.fluid.WaterBodies;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.texture.Sprite;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.vehicle.BoatEntity;
@@ -72,7 +71,7 @@ public final class Ripples {
             if (Double.isNaN(surface)) continue;
             // a boat riding a crest sits above the flat level: compare against the visible surface
             double vis = surface;
-            if (boat) vis += OceanWaves.height(e.getX(), e.getZ(), t, OceanWaves.factor(w, e.getX(), e.getZ()));
+            if (boat) vis += OceanWaves.height(e.getX(), e.getZ(), t, OceanWaves.physicsFactor(w, e.getX(), e.getZ()));
             if (e.getY() > vis + 0.35 || e.getY() + e.getHeight() < vis - 0.6) continue;
 
             float s = entered ? (float) MathHelper.clamp(0.6 + Math.abs(dy) * 3.0 + sp * 3.0, 0.6, 1.8)
@@ -87,9 +86,11 @@ public final class Ripples {
         LIST.add(new Ripple(x, z, y, s, now));
     }
 
+    /** Texture coordinate from a camera-relative position (the texture repeats). */
+    private static float uv(float p, float off) { return p * 0.25f + off; }
+
     /** Appends the ring meshes. nowTicks = world time + partial tick, t = same in seconds. */
-    public static void draw(BufferBuilder bb, Matrix4f m, ClientWorld w, Vec3d cp, double nowTicks, double t, Sprite sp, float light) {
-        float u0 = sp.getMinU(), u1 = sp.getMaxU(), v0 = sp.getMinV(), v1 = sp.getMaxV();
+    public static void draw(BufferBuilder bb, Matrix4f m, ClientWorld w, Vec3d cp, double nowTicks, double t, float light) {
         int cr = OceanRenderer.clamp255(225f * light), cg = OceanRenderer.clamp255(240f * light), cb = OceanRenderer.clamp255(255f * light);
         for (Ripple r : LIST) {
             double age = (nowTicks - r.born) / 20.0;
@@ -100,7 +101,8 @@ public final class Ripples {
             double env = r.s * Math.exp(-age / 1.5) / (1.0 + 0.35 * front) * Math.min(1.0, age * 8.0);
             if (env < 0.02) continue;
             double rIn = Math.max(0.0, front - 2.0), rOut = front + 0.8;
-            double f = OceanWaves.factor(w, r.x, r.z); // on big water the rings ride the swell
+            double f = OceanWaves.visualFactor(w, r.x, r.z); // rings ride the drawn swell
+            float uo = (float) ((r.born % 7) * 0.13);
 
             for (int ia = 0; ia <= ANG; ia++) {
                 double ang = TAU * ia / ANG, ca = Math.cos(ang), sa = Math.sin(ang);
@@ -124,10 +126,10 @@ public final class Ripples {
                     int i00 = ia * (RAD + 1) + ir, i01 = i00 + 1, i10 = i00 + (RAD + 1), i11 = i10 + 1;
                     float mx = Math.max(Math.max(PA[i00], PA[i01]), Math.max(PA[i10], PA[i11]));
                     if (mx < 0.03f) continue;
-                    OceanRenderer.vtx(bb, m, PX[i00], PY[i00], PZ[i00], u0, v0, cr, cg, cb, (int) (PA[i00] * 255f));
-                    OceanRenderer.vtx(bb, m, PX[i01], PY[i01], PZ[i01], u0, v1, cr, cg, cb, (int) (PA[i01] * 255f));
-                    OceanRenderer.vtx(bb, m, PX[i11], PY[i11], PZ[i11], u1, v1, cr, cg, cb, (int) (PA[i11] * 255f));
-                    OceanRenderer.vtx(bb, m, PX[i10], PY[i10], PZ[i10], u1, v0, cr, cg, cb, (int) (PA[i10] * 255f));
+                    OceanRenderer.vtx(bb, m, PX[i00], PY[i00], PZ[i00], uv(PX[i00], uo), uv(PZ[i00], uo), cr, cg, cb, (int) (PA[i00] * 255f));
+                    OceanRenderer.vtx(bb, m, PX[i01], PY[i01], PZ[i01], uv(PX[i01], uo), uv(PZ[i01], uo), cr, cg, cb, (int) (PA[i01] * 255f));
+                    OceanRenderer.vtx(bb, m, PX[i11], PY[i11], PZ[i11], uv(PX[i11], uo), uv(PZ[i11], uo), cr, cg, cb, (int) (PA[i11] * 255f));
+                    OceanRenderer.vtx(bb, m, PX[i10], PY[i10], PZ[i10], uv(PX[i10], uo), uv(PZ[i10], uo), cr, cg, cb, (int) (PA[i10] * 255f));
                 }
             }
         }

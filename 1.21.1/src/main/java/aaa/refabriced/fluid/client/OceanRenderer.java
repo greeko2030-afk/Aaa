@@ -21,6 +21,7 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.ParticleTypes;
+import net.minecraft.util.Identifier;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.Vec3d;
@@ -54,7 +55,7 @@ public final class OceanRenderer {
         if (w == null || ms == null) return;
         boolean doWaves = cfg.wavesEnabled && cfg.waveRender;
         boolean doRipples = cfg.ripplesEnabled && Ripples.hasAny();
-        if (!doWaves && !doRipples) return;
+        if (!doWaves && !doRipples && !cfg.foamSurfaceEnabled) return;
 
         MinecraftClient mc = MinecraftClient.getInstance();
         Vec3d cp = ctx.camera().getPos();
@@ -65,14 +66,26 @@ public final class OceanRenderer {
         float light = 0.35f + 0.65f * w.getSkyBrightness(td);
         Matrix4f m = ms.peek().getPositionMatrix();
 
-        BufferBuilder bb = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-        if (doWaves) drawWaves(bb, m, w, cp, t, sp, rgb, light);
-        if (doRipples) Ripples.draw(bb, m, w, cp, w.getTime() + td, t, sp, light);
+        // pass 1: the mod's own wave mesh (block atlas water texture) - optional
+        if (doWaves) {
+            BufferBuilder bb = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+            drawWaves(bb, m, w, cp, t, sp, rgb, light);
+            flush(bb, SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
+        }
+        // pass 2: white water (rapids, banks, rocks) + ripple rings (foam texture)
+        BufferBuilder fb = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+        FoamRenderer.draw(fb, m, w, cp, t, light);
+        if (doRipples) Ripples.draw(fb, m, w, cp, w.getTime() + td, t, light);
+        flush(fb, FOAM);
+    }
+
+    private static final Identifier FOAM = Identifier.of("aaa_fluid_physics", "textures/misc/foam.png");
+
+    private static void flush(BufferBuilder bb, Identifier texture) {
         BuiltBuffer built = bb.endNullable();
         if (built == null) return;
-
         RenderSystem.setShader(GameRenderer::getPositionTexColorProgram);
-        RenderSystem.setShaderTexture(0, SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
+        RenderSystem.setShaderTexture(0, texture);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
