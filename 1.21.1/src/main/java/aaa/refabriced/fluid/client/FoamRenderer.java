@@ -64,17 +64,35 @@ public final class FoamRenderer {
                 wet[k] = true;
                 sy[k] = top + fs.getHeight(w, p);
 
+                // Only a strong current makes white water: falling water, or a steep flowing slope
+                // (big level difference to a neighbour, or a step down). Calm water and plain banks: no foam.
                 Vec3d v = fs.getVelocity(w, p);
-                double flow = Math.sqrt(v.x * v.x + v.z * v.z);
                 boolean falling = fs.getFluid() instanceof FlowableFluid && fs.contains(FlowableFluid.FALLING) && fs.get(FlowableFluid.FALLING);
-                boolean shore = false;
-                for (int d = 0; d < 4; d++) {
-                    q.set(x + dx[d], top, z + dz[d]);
-                    BlockState bs = w.getBlockState(q);
-                    if (!bs.getFluidState().isIn(FluidTags.WATER) && !bs.isAir() && !bs.getCollisionShape(w, q).isEmpty()) { shore = true; break; }
+                float strong = 0f;
+                if (falling) {
+                    strong = 1f;
+                } else if (!fs.isStill()) {
+                    double h = fs.getHeight(w, p), diff = 0.0;
+                    boolean rock = false;
+                    for (int d = 0; d < 4; d++) {
+                        q.set(x + dx[d], top, z + dz[d]);
+                        FluidState f2 = w.getFluidState(q);
+                        if (f2.isIn(FluidTags.WATER)) {
+                            diff = Math.max(diff, Math.abs(h - f2.getHeight(w, q)));
+                        } else {
+                            BlockState bs = w.getBlockState(q);
+                            if (bs.isAir()) {
+                                q.set(x + dx[d], top - 1, z + dz[d]);
+                                if (w.getFluidState(q).isIn(FluidTags.WATER)) diff = Math.max(diff, 0.6); // step down
+                            } else if (!bs.getCollisionShape(w, q).isEmpty()) {
+                                rock = true;
+                            }
+                        }
+                    }
+                    strong = (float) MathHelper.clamp((diff * 9.0 - 1.0) / 3.0, 0.0, 1.0); // 2 levels = weak, 4+ = full
+                    if (rock && strong > 0.2f) strong = Math.min(1f, strong + 0.25f);
                 }
-                float s = (float) Math.min(1.0, flow * 1.6) + (falling ? 0.6f : 0f) + (shore ? (flow > 0.05 ? 0.5f : 0.30f) : 0f);
-                str[k] = Math.min(1f, s) * (float) cfg.foamSurfaceStrength;
+                str[k] = strong * (float) cfg.foamSurfaceStrength;
                 vx[k] = (float) v.x; vz[k] = (float) v.z;
             }
         }
