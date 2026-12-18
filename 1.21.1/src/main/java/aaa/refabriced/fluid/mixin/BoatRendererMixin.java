@@ -26,7 +26,7 @@ public abstract class BoatRendererMixin {
         double t = OceanWaves.time(boat.getWorld(), tickDelta);
         double x = MathHelper.lerp(tickDelta, boat.prevX, boat.getX());
         double z = MathHelper.lerp(tickDelta, boat.prevZ, boat.getZ());
-        double f = OceanWaves.factor(boat.getWorld(), x, z);
+        double f = OceanWaves.physicsFactor(boat.getWorld(), x, z);
         if (f <= 0.0) return;
         double gx = (OceanWaves.height(x + 1, z, t, f) - OceanWaves.height(x - 1, z, t, f)) / 2.0;
         double gz = (OceanWaves.height(x, z + 1, t, f) - OceanWaves.height(x, z - 1, t, f)) / 2.0;

@@ -61,7 +61,7 @@ public abstract class BoatMixin {
 
         // 2) ocean wave: slide down the slope + position offset (only on big open water)
         if (!cfg.wavesEnabled) return;
-        double f = OceanWaves.factor(w, x, z);
+        double f = OceanWaves.physicsFactor(w, x, z);
         if (f <= 0.0) return;
         double t = OceanWaves.time(w, 0f);
         double h = OceanWaves.height(x, z, t, f);
