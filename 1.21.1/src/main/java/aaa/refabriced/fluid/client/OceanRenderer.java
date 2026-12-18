@@ -69,16 +69,22 @@ public final class OceanRenderer {
         // pass 1: the mod's own wave mesh (block atlas water texture) - optional
         if (doWaves) {
             BufferBuilder bb = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
-            drawWaves(bb, m, w, cp, t, sp, rgb, light);
+            drawWaves(bb, m, w, cp, t, sp, rgb, light, w.getSkyColor(cp, td));
             flush(bb, SpriteAtlasTexture.BLOCK_ATLAS_TEXTURE);
         }
         // pass 2: white water (rapids, banks, rocks) + ripple rings (foam texture)
         BufferBuilder fb = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
         FoamRenderer.draw(fb, m, w, cp, t, light);
-        if (doRipples) Ripples.draw(fb, m, w, cp, w.getTime() + td, t, light);
         flush(fb, FOAM);
+        // pass 3: ripple rings (plain white texture, only faint dark/light lines)
+        if (doRipples) {
+            BufferBuilder rb = Tessellator.getInstance().begin(VertexFormat.DrawMode.QUADS, VertexFormats.POSITION_TEXTURE_COLOR);
+            Ripples.draw(rb, m, w, cp, w.getTime() + td, t, light);
+            flush(rb, WHITE);
+        }
     }
 
+    private static final Identifier WHITE = Identifier.of("aaa_fluid_physics", "textures/misc/white.png");
     private static final Identifier FOAM = Identifier.of("aaa_fluid_physics", "textures/misc/foam.png");
 
     private static void flush(BufferBuilder bb, Identifier texture) {
@@ -99,7 +105,7 @@ public final class OceanRenderer {
     }
 
     // ------------------------------------------------------------------ wave mesh
-    private static void drawWaves(BufferBuilder bb, Matrix4f m, ClientWorld w, Vec3d cp, double t, Sprite sp, int rgb, float light) {
+    private static void drawWaves(BufferBuilder bb, Matrix4f m, ClientWorld w, Vec3d cp, double t, Sprite sp, int rgb, float light, Vec3d skyCol) {
         PhysicsConfig cfg = PhysicsConfig.INSTANCE;
         ensureGrid(w, cp);
         if (n < 2) return;
@@ -111,7 +117,10 @@ public final class OceanRenderer {
             }
         }
         float u0 = sp.getMinU(), u1 = sp.getMaxU(), v0 = sp.getMinV(), v1 = sp.getMaxV();
-        float baseR = ((rgb >> 16) & 255) * light, baseG = ((rgb >> 8) & 255) * light, baseB = (rgb & 255) * light;
+        float dark = (float) cfg.waveDarken;
+        float baseR = ((rgb >> 16) & 255) * light * dark, baseG = ((rgb >> 8) & 255) * light * dark, baseB = (rgb & 255) * light * dark;
+        float skyR = (float) skyCol.x * 255f * light, skyG = (float) skyCol.y * 255f * light, skyB = (float) skyCol.z * 255f * light;
+        float refl = (float) cfg.waveSkyReflect, alphaMax = (float) cfg.waveAlpha;
         double maxR2 = (double) gridRadius * gridRadius;
         float crest = (float) (cfg.waveAmplitude * 0.75);
         for (int j = 0; j < n - 1; j++) {
@@ -120,30 +129,49 @@ public final class OceanRenderer {
                 double s = surf[k00];
                 if (Double.isNaN(s) || surf[k10] != s || surf[k01] != s || surf[k11] != s) continue;
                 float h00 = hv[k00], h10 = hv[k10], h01 = hv[k01], h11 = hv[k11];
-                if (Math.max(Math.max(h00, h10), Math.max(h01, h11)) < 0.03f) continue; // flat: vanilla water is enough
+                if (Math.max(Math.max(h00, h10), Math.max(h01, h11)) < 0.03f) continue; // flat: shader water is enough
                 double wx = gx0 + i * step, wz = gz0 + j * step;
                 double ddx = wx - cp.x, ddz = wz - cp.z;
                 if (ddx * ddx + ddz * ddz > maxR2) continue;
 
-                // cheap shading from the slope (sun from one side) + a little foam on high crests
+                // slope shading (sun from one side), foam on the highest crests
                 float dhx = (h10 + h11 - h00 - h01) / (2f * step);
                 float dhz = (h01 + h11 - h00 - h10) / (2f * step);
-                float shade = MathHelper.clamp(0.82f - dhx * 0.55f - dhz * 0.35f, 0.6f, 1.15f);
-                float foam = MathHelper.clamp((Math.max(Math.max(h00, h10), Math.max(h01, h11)) - crest) / Math.max(0.2f, crest * 0.5f), 0f, 0.45f);
-                int r = clamp255((baseR * shade) * (1f - foam) + 255f * foam * light);
-                int g = clamp255((baseG * shade) * (1f - foam) + 255f * foam * light);
-                int b = clamp255((baseB * shade) * (1f - foam) + 255f * foam * light);
-                int a = 215;
+                float shade = MathHelper.clamp(0.88f - dhx * 0.55f - dhz * 0.35f, 0.65f, 1.15f);
+                float hmax = Math.max(Math.max(h00, h10), Math.max(h01, h11));
+                float foam = MathHelper.clamp((hmax - crest) / Math.max(0.2f, crest * 0.5f), 0f, 0.45f);
 
                 float y0 = (float) (s + 0.02 - cp.y);
                 float x0 = (float) (wx - cp.x), x1 = x0 + step;
                 float z0 = (float) (wz - cp.z), z1 = z0 + step;
-                vtx(bb, m, x0, y0 + h00, z0, u0, v0, r, g, b, a);
-                vtx(bb, m, x0, y0 + h01, z1, u0, v1, r, g, b, a);
-                vtx(bb, m, x1, y0 + h11, z1, u1, v1, r, g, b, a);
-                vtx(bb, m, x1, y0 + h10, z0, u1, v0, r, g, b, a);
+                float[] c = new float[]{baseR, baseG, baseB, skyR, skyG, skyB, shade, foam, light, refl, alphaMax};
+                waveVtx(bb, m, x0, y0 + h00, z0, u0, v0, h00, c);
+                waveVtx(bb, m, x0, y0 + h01, z1, u0, v1, h01, c);
+                waveVtx(bb, m, x1, y0 + h11, z1, u1, v1, h11, c);
+                waveVtx(bb, m, x1, y0 + h10, z0, u1, v0, h10, c);
             }
         }
+    }
+
+    /**
+     * One wave vertex: deep water colour blended with the sky colour at grazing angles (like a reflection), so
+     * it blends into shader water. Alpha grows from 0 at the foot of a crest, so no hard patch edges.
+     * c = {baseR, baseG, baseB, skyR, skyG, skyB, shade, foam, light, reflect, alphaMax}
+     */
+    private static void waveVtx(BufferBuilder bb, Matrix4f m, float x, float y, float z, float u, float v, float h, float[] c) {
+        float dist = (float) Math.sqrt(x * x + y * y + z * z);
+        float cosv = dist > 1.0e-3f ? MathHelper.clamp(-y / dist, 0f, 1f) : 1f;
+        float fres = MathHelper.clamp((float) Math.pow(1f - cosv, 3.0) * c[9], 0f, 0.85f);
+        float r = (c[0] * (1f - fres) + c[3] * fres) * c[6];
+        float g = (c[1] * (1f - fres) + c[4] * fres) * c[6];
+        float b = (c[2] * (1f - fres) + c[5] * fres) * c[6];
+        float foam = c[7];
+        r = r * (1f - foam) + 255f * foam * c[8];
+        g = g * (1f - foam) + 255f * foam * c[8];
+        b = b * (1f - foam) + 255f * foam * c[8];
+        float e = MathHelper.clamp(h / 0.35f, 0f, 1f);
+        e = e * e * (3f - 2f * e);
+        vtx(bb, m, x, y, z, u, v, clamp255(r), clamp255(g), clamp255(b), clamp255(255f * c[10] * e));
     }
 
     static void vtx(BufferBuilder bb, Matrix4f m, float x, float y, float z, float u, float v, int r, int g, int b, int a) {
