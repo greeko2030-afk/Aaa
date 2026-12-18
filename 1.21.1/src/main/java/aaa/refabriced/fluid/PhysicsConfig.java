@@ -19,7 +19,7 @@ public class PhysicsConfig {
     public static PhysicsConfig INSTANCE = new PhysicsConfig();
 
     /** Old configs without this key are backed up (.old) and replaced by the new defaults. */
-    public int configVersion = 3;
+    public int configVersion = 4;
 
     // --- momentum (fluids) ---
     public boolean currentsEnabled = true;
@@ -58,11 +58,8 @@ public class PhysicsConfig {
 
     // --- ocean waves (drawn by the mod itself, so they show with ANY shader pack) ---
     public boolean wavesEnabled = true;
-    /**
-     * Draw the mod's own wave mesh (client). Off by default: shader packs already draw nice waves and the mesh
-     * clashes with their water. Boats then use smaller waves (boatWaveScale).
-     */
-    public boolean waveRender = false;
+    /** Draw the mod's own wave mesh (client): crests rise out of the water, blended with sky reflection. */
+    public boolean waveRender = true;
     /** Crest height in blocks (vanilla-flat sea level is the base). 1.5 = big ocean swell. */
     public double waveAmplitude = 1.5;
     /**
@@ -74,6 +71,12 @@ public class PhysicsConfig {
     public double waveShoreFade = 10.0;
     /** 0 = constant wave speed, 1 = speed drifts between about 0.4x and 1.6x now and then. */
     public double waveSpeedVariation = 1.0;
+    /** Wave colour: 1 = vanilla biome water, lower = darker (closer to most shader packs' deep water). */
+    public double waveDarken = 0.55;
+    /** Opacity of the wave crests (0..1). */
+    public double waveAlpha = 0.9;
+    /** How much sky colour shows on the waves at grazing angles (0 = none). */
+    public double waveSkyReflect = 1.0;
     public int waveRenderRadius = 96;
     public int waveGridStep = 2;
     /** Boats slide down wave slopes. */
@@ -96,7 +99,7 @@ public class PhysicsConfig {
     // --- ripples ---
     /** Expanding rings when a boat, player, mob or item moves in / falls into water (client). */
     public boolean ripplesEnabled = true;
-    public int rippleMax = 32;
+    public int rippleMax = 20;
 
     /** Only needed if you ship your own wave shader. The mod draws waves itself now. */
     public boolean installShader = false;
@@ -122,7 +125,7 @@ public class PhysicsConfig {
         try {
             if (Files.exists(p)) {
                 JsonObject o = JsonParser.parseString(Files.readString(p)).getAsJsonObject();
-                if (!o.has("configVersion") || o.get("configVersion").getAsInt() < 3) {
+                if (!o.has("configVersion") || o.get("configVersion").getAsInt() < 4) {
                     Files.move(p, p.resolveSibling("aaa_fluid_physics.json.old"), StandardCopyOption.REPLACE_EXISTING);
                     Files.writeString(p, GSON.toJson(INSTANCE));
                     return;
