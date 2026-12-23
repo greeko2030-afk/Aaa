@@ -19,7 +19,7 @@ public class PhysicsConfig {
     public static PhysicsConfig INSTANCE = new PhysicsConfig();
 
     /** Old configs without this key are backed up (.old) and replaced by the new defaults. */
-    public int configVersion = 4;
+    public int configVersion = 5;
 
     // --- momentum (fluids) ---
     public boolean currentsEnabled = true;
@@ -77,8 +77,20 @@ public class PhysicsConfig {
     public double waveAlpha = 0.9;
     /** How much sky colour shows on the waves at grazing angles (0 = none). */
     public double waveSkyReflect = 1.0;
-    public int waveRenderRadius = 96;
-    public int waveGridStep = 2;
+    /** Natural undulation of every water surface, in blocks (0 = flat like vanilla). */
+    public double surfaceAmplitude = 0.05;
+    /** Base opacity of the reflective surface layer (the shader water stays visible under it). */
+    public double surfaceAlpha = 0.16;
+    /** Reflection of sky / horizon (0 = none). */
+    public double reflection = 1.0;
+    /** Sun / moon glitter on the surface (0 = none). */
+    public double sunSpecular = 1.0;
+    /** Surface deformation along flowing water (0 = none). */
+    public double flowDeform = 1.0;
+    /** Detailed surface around you (blocks), sampled every block. */
+    public int surfaceNearRadius = 32;
+    public int waveRenderRadius = 112;
+    public int waveGridStep = 3;
     /** Boats slide down wave slopes. */
     public double waveDrift = 0.015;
     public boolean tiltEnabled = true;
@@ -87,8 +99,11 @@ public class PhysicsConfig {
     public double boatWaveScale = 0.3;
     /** Crest splash particles (needs waveRender). */
     public boolean foamEnabled = false;
+    // bubbles and splashes (particles)
+    public boolean bubblesEnabled = true;
+    public int bubbleFlowPerTick = 3;
     // white water drawn on top of any shader water: rapids, waterfall bases, banks and rocks
-    public boolean foamSurfaceEnabled = true;
+    public boolean foamSurfaceEnabled = false;
     public int foamSurfaceRadius = 36;
     public double foamSurfaceStrength = 1.0;
     public int foamPerTick = 2;
@@ -98,7 +113,7 @@ public class PhysicsConfig {
 
     // --- ripples ---
     /** Expanding rings when a boat, player, mob or item moves in / falls into water (client). */
-    public boolean ripplesEnabled = true;
+    public boolean ripplesEnabled = false;
     public int rippleMax = 20;
 
     /** Only needed if you ship your own wave shader. The mod draws waves itself now. */
@@ -125,7 +140,7 @@ public class PhysicsConfig {
         try {
             if (Files.exists(p)) {
                 JsonObject o = JsonParser.parseString(Files.readString(p)).getAsJsonObject();
-                if (!o.has("configVersion") || o.get("configVersion").getAsInt() < 4) {
+                if (!o.has("configVersion") || o.get("configVersion").getAsInt() < 5) {
                     Files.move(p, p.resolveSibling("aaa_fluid_physics.json.old"), StandardCopyOption.REPLACE_EXISTING);
                     Files.writeString(p, GSON.toJson(INSTANCE));
                     return;
