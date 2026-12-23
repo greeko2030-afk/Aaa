@@ -25,7 +25,7 @@ public class FluidPhysicsClient implements ClientModInitializer {
         WorldRenderEvents.AFTER_TRANSLUCENT.register(OceanRenderer::render);
         ClientTickEvents.END_WORLD_TICK.register(w -> {
             Ripples.tick(w);
-            OceanRenderer.foam(w);
+            Splashes.tick(w);
         });
     }
 
